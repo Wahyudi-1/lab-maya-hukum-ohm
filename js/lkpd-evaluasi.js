@@ -1,6 +1,7 @@
 /* =========================================================
-   Lab Maya Hukum Ohm — lkpd-evaluasi.js (Final, Patch Tahap 3E)
-   Tabel Pengamatan LKPD, Refleksi, Ekspor Lokal & Kuis
+   Lab Maya Hukum Ohm — lkpd-evaluasi.js (Zero-Scroll + Paginasi)
+   Pemisahan Tabel/Refleksi via LabApp.setupSubPager,
+   paginasi tabel 5 baris/halaman, ekspor lokal & kuis 5 soal.
    Kompatibel Chrome 64+, Edge 79+, Firefox 67+, Opera 51+, Safari 12+
    ========================================================= */
 (() => {
@@ -10,6 +11,8 @@
   const STORAGE_KEY_REF = "labOhm_reflections";
   const STORAGE_KEY_STUDENT = "labOhm_student";
   const STORAGE_KEY_QUIZ = "labOhm_quiz";
+
+  const OBS_PER_PAGE = 5;
 
   const LOAD_LABELS = {
     resistor: "Resistor Karbon",
@@ -120,10 +123,13 @@
   let activeTab = "lkpd"; // "lkpd" | "kuis"
   let currentQuizIndex = 0;
   let manualFormOpen = false;
-  let studentName = "";
   let copyPreviewOpen = false;
+  let studentName = "";
+  let obsPage = 1;
+  let lastObsCount = 0;
+  let lkpdPager = null;
 
-  /* ---------- Helper Format & Komputasi ---------- */
+  /* ---------- Helper Format & Event Aman ---------- */
   function fmt(num, digits = 1) {
     return Number(num).toFixed(digits).replace(".", ",");
   }
@@ -136,6 +142,18 @@
   function onElEvent(id, eventName, handler) {
     const el = document.getElementById(id);
     if (el) el.addEventListener(eventName, handler);
+  }
+
+  function getObsTotalPages() {
+    const len = Array.isArray(app.state.observations) ? app.state.observations.length : 0;
+    return Math.max(1, Math.ceil(len / OBS_PER_PAGE));
+  }
+
+  function clampObsPage() {
+    const totalPages = getObsTotalPages();
+    if (obsPage > totalPages) obsPage = totalPages;
+    if (obsPage < 1) obsPage = 1;
+    return totalPages;
   }
 
   function getQuizScore() {
@@ -176,6 +194,50 @@
     if (ta) ta.value = buildSummaryText();
   }
 
+  /* ---------- Pengatur Mode Panel (Jaga Zero-Scroll) ---------- */
+  function setManualFormOpen(open) {
+    manualFormOpen = Boolean(open);
+    const form = document.getElementById("lkpd-manual-form");
+    const tableWrap = document.getElementById("lkpd-table-wrap");
+    const footnote = document.getElementById("lkpd-table-footnote");
+    const toggleBtn = document.getElementById("btn-toggle-manual");
+    const clearBtn = document.getElementById("btn-clear-obs");
+    const obsCount = Array.isArray(app.state.observations) ? app.state.observations.length : 0;
+
+    if (form) form.hidden = !manualFormOpen;
+    if (tableWrap) tableWrap.hidden = manualFormOpen;
+    if (footnote) footnote.hidden = manualFormOpen;
+
+    if (toggleBtn) {
+      toggleBtn.textContent = manualFormOpen ? "← Kembali ke Tabel" : "+ Input Manual";
+      toggleBtn.setAttribute("aria-expanded", String(manualFormOpen));
+    }
+    if (clearBtn) {
+      clearBtn.disabled = manualFormOpen || obsCount === 0;
+    }
+
+    if (manualFormOpen) {
+      const manV = document.getElementById("man-v");
+      if (manV) manV.focus();
+    }
+  }
+
+  function setCopyFallbackOpen(open, text) {
+    copyPreviewOpen = Boolean(open);
+    const box = document.getElementById("lkpd-copy-fallback");
+    const ta = document.getElementById("lkpd-fallback-text");
+    const list = document.getElementById("lkpd-reflection-list");
+
+    if (box) box.hidden = !copyPreviewOpen;
+    if (list) list.hidden = copyPreviewOpen;
+
+    if (copyPreviewOpen && ta) {
+      ta.value = text === null || text === undefined ? buildSummaryText() : String(text);
+      ta.focus();
+      ta.select();
+    }
+  }
+
   /* ---------- Generator Ringkasan Teks LKPD ---------- */
   function buildSummaryText() {
     const obs = app.state.observations || [];
@@ -186,8 +248,8 @@
 
     const lines = [
       "=== RINGKASAN LKPD LABORATORIUM MAYA HUKUM OHM ===",
-      `Nama / Kelompok : ${who}`,
-      `Waktu Ringkasan : ${dateStr}`,
+      "Nama / Kelompok : " + who,
+      "Waktu Ringkasan : " + dateStr,
       "",
       "--- 1. TABEL DATA PENGAMATAN ---"
     ];
@@ -200,7 +262,9 @@
         const ratio = row.switchClosed && row.currentA > 0.0001 ? fmt(row.vLoad / row.currentA, 1) : "-";
         const ket = row.switchClosed ? "ON" : "Sakelar OFF";
         lines.push(
-          `${idx + 1} | ${row.loadLabel} | ${fmt(row.vLoad, 1)} | ${fmt(row.rEffective, 1)} | ${fmt(row.currentA, 3)} | ${ratio} | ${fmt(row.powerW, 2)} | ${ket}`
+          (idx + 1) + " | " + row.loadLabel + " | " + fmt(row.vLoad, 1) + " | " +
+          fmt(row.rEffective, 1) + " | " + fmt(row.currentA, 3) + " | " +
+          ratio + " | " + fmt(row.powerW, 2) + " | " + ket
         );
       });
     }
@@ -220,7 +284,7 @@
       "--- 3. HASIL EVALUASI KUIS ---",
       answered === 0
         ? "Belum dikerjakan."
-        : `Terjawab: ${answered}/${total} soal | Benar: ${correct}/${total} | Skor: ${score}/100`
+        : "Terjawab: " + answered + "/" + total + " soal | Benar: " + correct + "/" + total + " | Skor: " + score + "/100"
     );
 
     return lines.join("\n");
@@ -246,18 +310,18 @@
         </div>
       </div>
 
-      <!-- Panel 1: LKPD -->
+      <!-- Panel 1: Lembar Kerja (2 sub-halaman via LabApp.setupSubPager) -->
       <div id="panel-lkpd-data" role="tabpanel" aria-labelledby="tab-lkpd-data" class="lkpd-panel">
-        <div class="lkpd-grid">
-          <!-- Kolom Kiri: Tabel Pengamatan -->
-          <section class="card lkpd-table-card">
+        <!-- Sub-halaman 1/2: Tabel Data Pengamatan -->
+        <div class="lkpd-page" data-lkpd-page="1">
+          <section class="card lkpd-card lkpd-table-card">
             <div class="lkpd-card-head">
-              <div>
+              <div class="lkpd-head-title">
                 <h3>Tabel Data Pengamatan</h3>
                 <div class="lkpd-badges" id="lkpd-badges"></div>
               </div>
               <div class="lkpd-head-actions">
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-manual">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-manual" aria-expanded="false" aria-controls="lkpd-manual-form">
                   + Input Manual
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm btn-danger-outline" id="btn-clear-obs">
@@ -266,11 +330,12 @@
               </div>
             </div>
 
-            <!-- Form Input Manual (Opsional) -->
+            <!-- Form Input Manual (Tampil penuh menggantikan tabel agar zero-scroll) -->
             <form class="manual-form" id="lkpd-manual-form" hidden novalidate>
+              <p class="manual-form-title">Tambah Data Pengamatan Manual</p>
               <div class="manual-fields">
                 <label class="field-mini">
-                  <span>Beban</span>
+                  <span>Jenis Beban</span>
                   <select id="man-load">
                     <option value="resistor">Resistor Karbon</option>
                     <option value="variable">Resistor Variabel</option>
@@ -278,16 +343,16 @@
                   </select>
                 </label>
                 <label class="field-mini">
-                  <span>V (Volt)</span>
-                  <input type="number" id="man-v" min="0" max="240" step="0.1" placeholder="12.0" required>
+                  <span>Tegangan V (Volt)</span>
+                  <input type="number" id="man-v" inputmode="decimal" min="0" max="240" step="0.1" placeholder="12.0" required>
                 </label>
                 <label class="field-mini">
-                  <span>R (Ω)</span>
-                  <input type="number" id="man-r" min="1" max="10000" step="0.1" placeholder="20" required>
+                  <span>Hambatan R (Ω)</span>
+                  <input type="number" id="man-r" inputmode="decimal" min="1" max="10000" step="0.1" placeholder="20" required>
                 </label>
                 <label class="field-mini">
-                  <span>I (Ampere)</span>
-                  <input type="number" id="man-i" min="0" max="100" step="0.001" placeholder="0.600" required>
+                  <span>Arus I (Ampere)</span>
+                  <input type="number" id="man-i" inputmode="decimal" min="0" max="100" step="0.001" placeholder="0.600" required>
                 </label>
               </div>
               <div class="manual-actions">
@@ -297,13 +362,15 @@
             </form>
 
             <div class="table-scroll" id="lkpd-table-wrap"></div>
-            <p class="table-footnote">
+            <p class="table-footnote" id="lkpd-table-footnote">
               Tip: Pada beban <strong>ohmik</strong> (sakelar ON), nilai rasio <strong>V / I</strong> akan selalu mendekati nilai hambatannya (<strong>R</strong>).
             </p>
           </section>
+        </div>
 
-          <!-- Kolom Kanan: Identitas Lokal + Refleksi + Ekspor -->
-          <section class="card lkpd-reflect-card">
+        <!-- Sub-halaman 2/2: Analisis, Refleksi & Ekspor -->
+        <div class="lkpd-page" data-lkpd-page="2" hidden>
+          <section class="card lkpd-card lkpd-reflect-card">
             <div class="lkpd-card-head">
               <h3>Analisis &amp; Refleksi</h3>
               <label class="student-inline">
@@ -312,7 +379,7 @@
               </label>
             </div>
 
-            <div class="reflection-list">
+            <div class="reflection-list" id="lkpd-reflection-list">
               <label class="reflect-item">
                 <span>1. Pada hambatan tetap (Skenario 1), bagaimana hubungan <em>V</em> terhadap <em>I</em> dan bagaimana nilai rasio <em>V/I</em>?</span>
                 <textarea id="ref-q1" rows="2" placeholder="Tuliskan pola yang kamu amati dari tabel dan grafik..."></textarea>
@@ -327,25 +394,37 @@
               </label>
             </div>
 
-            <div class="export-bar">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-copy-lkpd">📋 Salin Ringkasan</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-download-lkpd">⬇ Unduh (.txt)</button>
-              <button type="button" class="btn btn-success btn-sm" id="btn-go-quiz">Lanjut Kuis →</button>
-            </div>
-
-            <!-- Fallback Inline Jika Clipboard API Diblokir -->
+            <!-- Fallback Inline Jika Clipboard API / Unduhan Diblokir -->
             <div class="copy-fallback" id="lkpd-copy-fallback" hidden>
               <div class="copy-fallback-head">
                 <span>Blok lalu tekan Salin (Ctrl+C) pada ringkasan di bawah:</span>
-                <button type="button" class="mini-pill" id="btn-close-fallback">Tutup</button>
+                <button type="button" class="mini-pill" id="btn-close-fallback">← Kembali ke Refleksi</button>
               </div>
-              <textarea id="lkpd-fallback-text" rows="5" readonly></textarea>
+              <textarea id="lkpd-fallback-text" rows="8" readonly></textarea>
+            </div>
+
+            <div class="export-bar">
+              <span class="export-hint">Tersimpan lokal di perangkatmu (tidak dikirim ke server).</span>
+              <div class="export-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-copy-lkpd">📋 Salin Ringkasan</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-download-lkpd">⬇ Unduh (.txt)</button>
+              </div>
             </div>
           </section>
         </div>
+
+        <!-- Navigasi Sub-Halaman LKPD (diatur oleh LabApp.setupSubPager) -->
+        <nav class="subpager" aria-label="Navigasi sub-halaman LKPD">
+          <button type="button" class="btn btn-secondary" id="lkpd-prev" disabled>← Sebelumnya</button>
+          <div class="subpager-center">
+            <span class="subpage-dots" id="lkpd-dots"></span>
+            <span class="subpager-info" id="lkpd-page-info">Halaman 1 dari 2</span>
+          </div>
+          <button type="button" class="btn btn-primary" id="lkpd-next">Lanjutan: Refleksi →</button>
+        </nav>
       </div>
 
-      <!-- Panel 2: Evaluasi Kuis -->
+      <!-- Panel 2: Evaluasi Kuis (1 soal per layar) -->
       <div id="panel-lkpd-kuis" role="tabpanel" aria-labelledby="tab-lkpd-kuis" class="lkpd-panel" hidden>
         <div class="quiz-layout">
           <div class="card quiz-top-card">
@@ -361,7 +440,7 @@
     `;
   }
 
-  /* ---------- Render Isi Tabel Pengamatan LKPD ---------- */
+  /* ---------- Render Isi Tabel Pengamatan (Paginasi 5 Baris/Halaman) ---------- */
   function renderObservationsTable() {
     const obs = app.state.observations || [];
     const wrap = document.getElementById("lkpd-table-wrap");
@@ -370,21 +449,21 @@
     const clearBtn = document.getElementById("btn-clear-obs");
 
     if (tabCount) tabCount.textContent = String(obs.length);
-    if (clearBtn) clearBtn.disabled = obs.length === 0;
+    if (clearBtn) clearBtn.disabled = manualFormOpen || obs.length === 0;
 
     if (badges) {
       const ohmicCount = obs.filter((r) => r.loadType !== "lamp").length;
       const lampCount = obs.filter((r) => r.loadType === "lamp").length;
-      badges.innerHTML = `
-        <span class="mini-badge">Total: ${obs.length}</span>
-        <span class="mini-badge is-blue">Ohmik: ${ohmicCount}</span>
-        <span class="mini-badge is-amber">Non-Ohmik: ${lampCount}</span>
-      `;
+      badges.innerHTML =
+        '<span class="mini-badge">Total: ' + obs.length + "</span>" +
+        '<span class="mini-badge is-blue">Ohmik: ' + ohmicCount + "</span>" +
+        '<span class="mini-badge is-amber">Non-Ohmik: ' + lampCount + "</span>";
     }
 
     if (!wrap) return;
 
     if (obs.length === 0) {
+      obsPage = 1;
       wrap.innerHTML = `
         <div class="empty-table-state">
           <p><strong>Belum ada data pengamatan.</strong></p>
@@ -399,57 +478,83 @@
       return;
     }
 
-    const rowsHtml = obs.map((row, idx) => {
+    const totalPages = clampObsPage();
+    const startIdx = (obsPage - 1) * OBS_PER_PAGE;
+    const pageRows = obs.slice(startIdx, startIdx + OBS_PER_PAGE);
+
+    const rowsHtml = pageRows.map((row, idx) => {
+      const rowNum = startIdx + idx + 1;
       const isOhmic = row.loadType !== "lamp";
       const ratio = row.switchClosed && row.currentA > 0.0001
-        ? `${fmt(row.vLoad / row.currentA, 1)}`
+        ? fmt(row.vLoad / row.currentA, 1)
         : "—";
       const statusBadge = row.switchClosed
-        ? `<span class="row-tag ${isOhmic ? "is-ohmic" : "is-lamp"}">${isOhmic ? "Ohmik" : "Lampu"}</span>`
-        : `<span class="row-tag is-off">OFF</span>`;
+        ? '<span class="row-tag ' + (isOhmic ? "is-ohmic" : "is-lamp") + '">' + (isOhmic ? "Ohmik" : "Lampu") + "</span>"
+        : '<span class="row-tag is-off">OFF</span>';
 
-      return `
-        <tr>
-          <td class="col-center">${idx + 1}</td>
-          <td>${app.escapeHtml(row.loadLabel)} ${statusBadge}</td>
-          <td class="col-num">${fmt(row.vLoad, 1)}</td>
-          <td class="col-num">${fmt(row.rEffective, 1)}</td>
-          <td class="col-num"><strong>${fmt(row.currentA, 3)}</strong></td>
-          <td class="col-num">${ratio}</td>
-          <td class="col-num">${fmt(row.powerW, 2)}</td>
-          <td class="col-center">
-            <button
-              type="button"
-              class="btn-del-row"
-              data-del-id="${app.escapeHtml(row.id)}"
-              aria-label="Hapus baris ${idx + 1}"
-              title="Hapus baris"
-            >✕</button>
-          </td>
-        </tr>
-      `;
+      return (
+        "<tr>" +
+        '<td class="col-center">' + rowNum + "</td>" +
+        "<td>" + app.escapeHtml(row.loadLabel) + " " + statusBadge + "</td>" +
+        '<td class="col-num">' + fmt(row.vLoad, 1) + "</td>" +
+        '<td class="col-num">' + fmt(row.rEffective, 1) + "</td>" +
+        '<td class="col-num"><strong>' + fmt(row.currentA, 3) + "</strong></td>" +
+        '<td class="col-num">' + ratio + "</td>" +
+        '<td class="col-num">' + fmt(row.powerW, 2) + "</td>" +
+        '<td class="col-center">' +
+          '<button type="button" class="btn-del-row" data-del-id="' + app.escapeHtml(row.id) +
+          '" aria-label="Hapus baris ' + rowNum + '" title="Hapus baris">✕</button>' +
+        "</td>" +
+        "</tr>"
+      );
     }).join("");
 
-    wrap.innerHTML = `
-      <table class="obs-table">
-        <thead>
-          <tr>
-            <th scope="col" class="col-center">No</th>
-            <th scope="col">Beban</th>
-            <th scope="col" class="col-num">V (V)</th>
-            <th scope="col" class="col-num">R (Ω)</th>
-            <th scope="col" class="col-num">I (A)</th>
-            <th scope="col" class="col-num">V/I (Ω)</th>
-            <th scope="col" class="col-num">P (W)</th>
-            <th scope="col" class="col-center">Hapus</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    `;
+    const pagerHtml = totalPages > 1
+      ? '<div class="subpager-compact" aria-label="Halaman tabel pengamatan">' +
+          '<button type="button" class="btn btn-secondary" id="obs-prev"' + (obsPage <= 1 ? " disabled" : "") + ">‹ Sebelumnya</button>" +
+          '<span class="subpager-info">Data ' + (startIdx + 1) + "–" + (startIdx + pageRows.length) + " dari " + obs.length + " (Hal " + obsPage + "/" + totalPages + ")</span>" +
+          '<button type="button" class="btn btn-secondary" id="obs-next"' + (obsPage >= totalPages ? " disabled" : "") + ">Berikutnya ›</button>" +
+        "</div>"
+      : "";
+
+    wrap.innerHTML =
+      '<div class="obs-table-scroller">' +
+        '<table class="obs-table">' +
+          "<thead>" +
+            "<tr>" +
+              '<th scope="col" class="col-center">No</th>' +
+              '<th scope="col">Beban</th>' +
+              '<th scope="col" class="col-num">V (V)</th>' +
+              '<th scope="col" class="col-num">R (Ω)</th>' +
+              '<th scope="col" class="col-num">I (A)</th>' +
+              '<th scope="col" class="col-num">V/I (Ω)</th>' +
+              '<th scope="col" class="col-num">P (W)</th>' +
+              '<th scope="col" class="col-center">Hapus</th>' +
+            "</tr>" +
+          "</thead>" +
+          "<tbody>" + rowsHtml + "</tbody>" +
+        "</table>" +
+      "</div>" +
+      pagerHtml;
 
     wrap.querySelectorAll("[data-del-id]").forEach((btn) => {
       btn.addEventListener("click", () => deleteObservation(btn.dataset.delId));
+    });
+
+    onElEvent("obs-prev", "click", () => {
+      if (obsPage > 1) {
+        obsPage -= 1;
+        app.playSfx("click");
+        renderObservationsTable();
+      }
+    });
+
+    onElEvent("obs-next", "click", () => {
+      if (obsPage < totalPages) {
+        obsPage += 1;
+        app.playSfx("click");
+        renderObservationsTable();
+      }
     });
   }
 
@@ -462,10 +567,9 @@
     if (!pillsWrap || !bodyArea) return;
 
     const { correct, answered, total, score } = getQuizScore();
-    if (tabProgEl) tabProgEl.textContent = `${answered}/${total}`;
-    if (liveScoreEl) liveScoreEl.textContent = `Benar: ${correct}/${total} • Skor: ${score}`;
+    if (tabProgEl) tabProgEl.textContent = answered + "/" + total;
+    if (liveScoreEl) liveScoreEl.textContent = "Benar: " + correct + "/" + total + " • Skor: " + score;
 
-    // Pills navigasi nomor soal 1-5 + Ringkasan
     const allAnswered = answered === total;
     const pillsHtml = QUIZ_QUESTIONS.map((q, idx) => {
       const userAns = app.state.quizAnswers[q.id];
@@ -474,19 +578,17 @@
       if (typeof userAns === "number") {
         classes.push(userAns === q.correctIndex ? "is-correct" : "is-wrong");
       }
-      return `
-        <button type="button" class="${classes.join(" ")}" data-quiz-idx="${idx}" aria-label="Buka soal ${idx + 1}">
-          Soal ${idx + 1}
-        </button>
-      `;
+      return (
+        '<button type="button" class="' + classes.join(" ") + '" data-quiz-idx="' + idx +
+        '" aria-label="Buka soal ' + (idx + 1) + '">Soal ' + (idx + 1) + "</button>"
+      );
     }).join("");
 
     const summaryPillClass = currentQuizIndex === total ? "quiz-pill is-current" : "quiz-pill";
-    pillsWrap.innerHTML = `${pillsHtml}
-      <button type="button" class="${summaryPillClass}" data-quiz-idx="${total}" ${allAnswered ? "" : "disabled"}>
-        🏆 Skor Akhir
-      </button>
-    `;
+    pillsWrap.innerHTML =
+      pillsHtml +
+      '<button type="button" class="' + summaryPillClass + '" data-quiz-idx="' + total + '"' +
+      (allAnswered ? "" : " disabled") + ">🏆 Skor Akhir</button>";
 
     pillsWrap.querySelectorAll("[data-quiz-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -496,7 +598,6 @@
       });
     });
 
-    // Tampilkan Kartu Skor Akhir jika sedang di index === total
     if (currentQuizIndex === total) {
       let badgeText = "Perlu Latihan Lagi";
       let badgeClass = "is-low";
@@ -517,19 +618,22 @@
 
       const reviewItems = QUIZ_QUESTIONS.map((q, idx) => {
         const isRight = app.state.quizAnswers[q.id] === q.correctIndex;
-        return `
-          <div class="review-chip ${isRight ? "is-right" : "is-wrong"}">
-            <strong>Soal ${idx + 1}</strong> (${app.escapeHtml(q.tag)}): ${isRight ? "Benar ✓" : "Belum tepat ✕"}
-          </div>
-        `;
+        return (
+          '<div class="review-chip ' + (isRight ? "is-right" : "is-wrong") + '">' +
+            "<strong>Soal " + (idx + 1) + "</strong> (" + app.escapeHtml(q.tag) + "): " +
+            (isRight ? "Benar ✓" : "Belum tepat ✕") +
+          "</div>"
+        );
       }).join("");
 
       bodyArea.innerHTML = `
         <section class="card quiz-summary-card">
-          <span class="summary-badge ${badgeClass}">${badgeText}</span>
-          <div class="summary-score">${score}<span>/100</span></div>
-          <p class="summary-detail">Kamu menjawab benar <strong>${correct} dari ${total} soal</strong>.</p>
-          <p class="summary-msg">${app.escapeHtml(message)}</p>
+          <div class="summary-top">
+            <span class="summary-badge ${badgeClass}">${badgeText}</span>
+            <div class="summary-score">${score}<span>/100</span></div>
+            <p class="summary-detail">Kamu menjawab benar <strong>${correct} dari ${total} soal</strong>.</p>
+            <p class="summary-msg">${app.escapeHtml(message)}</p>
+          </div>
           <div class="review-grid">${reviewItems}</div>
           <div class="summary-actions">
             <button type="button" class="btn btn-secondary" id="btn-review-q1">Lihat Pembahasan</button>
@@ -552,7 +656,6 @@
       return;
     }
 
-    // Tampilkan Soal Aktif
     const q = QUIZ_QUESTIONS[currentQuizIndex];
     const picked = app.state.quizAnswers[q.id];
     const isAnswered = typeof picked === "number";
@@ -566,47 +669,43 @@
         else if (oIdx === picked) cls.push("is-wrong");
         else cls.push("is-dimmed");
       }
-      return `
-        <button
-          type="button"
-          class="${cls.join(" ")}"
-          data-opt-idx="${oIdx}"
-          ${isAnswered ? "disabled" : ""}
-        >
-          <span class="opt-letter">${letters[oIdx]}</span>
-          <span class="opt-text">${app.escapeHtml(opt)}</span>
-          ${isAnswered && oIdx === q.correctIndex ? '<span class="opt-mark" aria-hidden="true">✓</span>' : ""}
-          ${isAnswered && oIdx === picked && oIdx !== q.correctIndex ? '<span class="opt-mark" aria-hidden="true">✕</span>' : ""}
-        </button>
-      `;
+      return (
+        '<button type="button" class="' + cls.join(" ") + '" data-opt-idx="' + oIdx + '"' +
+        (isAnswered ? " disabled" : "") + ">" +
+          '<span class="opt-letter">' + letters[oIdx] + "</span>" +
+          '<span class="opt-text">' + app.escapeHtml(opt) + "</span>" +
+          (isAnswered && oIdx === q.correctIndex ? '<span class="opt-mark" aria-hidden="true">✓</span>' : "") +
+          (isAnswered && oIdx === picked && oIdx !== q.correctIndex ? '<span class="opt-mark" aria-hidden="true">✕</span>' : "") +
+        "</button>"
+      );
     }).join("");
 
-    const feedbackHtml = isAnswered ? `
-      <div class="quiz-feedback ${isRight ? "is-correct" : "is-wrong"}" role="status" aria-live="polite">
-        <strong>${isRight ? "Jawabanmu tepat!" : `Belum tepat. Jawaban benar: ${letters[q.correctIndex]}.`}</strong>
-        <p>${app.escapeHtml(q.explanation)}</p>
-      </div>
-    ` : `
-      <p class="quiz-hint">Sentuh salah satu pilihan jawaban untuk melihat umpan balik dan pembahasan langsung.</p>
-    `;
+    const feedbackHtml = isAnswered
+      ? '<div class="quiz-feedback ' + (isRight ? "is-correct" : "is-wrong") + '" role="status" aria-live="polite">' +
+          "<strong>" + (isRight ? "Jawabanmu tepat!" : "Belum tepat. Jawaban benar: " + letters[q.correctIndex] + ".") + "</strong> " +
+          app.escapeHtml(q.explanation) +
+        "</div>"
+      : '<p class="quiz-hint">Sentuh salah satu pilihan jawaban untuk melihat umpan balik dan pembahasan langsung.</p>';
 
     const isLast = currentQuizIndex === total - 1;
     bodyArea.innerHTML = `
       <section class="card quiz-question-card">
-        <div class="quiz-q-head">
-          <span class="cover-badge">${app.escapeHtml(q.tag)}</span>
-          <span class="quiz-counter">Soal ${currentQuizIndex + 1} dari ${total}</span>
+        <div class="quiz-q-main">
+          <div class="quiz-q-head">
+            <span class="cover-badge">${app.escapeHtml(q.tag)}</span>
+            <span class="quiz-counter">Soal ${currentQuizIndex + 1} dari ${total}</span>
+          </div>
+
+          <p class="quiz-prompt">${app.escapeHtml(q.prompt)}</p>
+          ${q.svg ? q.svg : ""}
+
+          <div class="quiz-options">${optionsHtml}</div>
+          ${feedbackHtml}
         </div>
 
-        <p class="quiz-prompt">${app.escapeHtml(q.prompt)}</p>
-        ${q.svg ? q.svg : ""}
-
-        <div class="quiz-options">${optionsHtml}</div>
-        ${feedbackHtml}
-
         <div class="quiz-footer-nav">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-q-prev" ${currentQuizIndex === 0 ? "disabled" : ""}>← Soal Sebelumnya</button>
-          <button type="button" class="btn btn-secondary btn-sm btn-danger-outline" id="btn-q-reset" ${answered === 0 ? "disabled" : ""}>Ulangi Kuis</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-q-prev"${currentQuizIndex === 0 ? " disabled" : ""}>← Soal Sebelumnya</button>
+          <button type="button" class="btn btn-secondary btn-sm btn-danger-outline" id="btn-q-reset"${answered === 0 ? " disabled" : ""}>Ulangi Kuis</button>
           <button type="button" class="btn btn-primary btn-sm" id="btn-q-next">
             ${isLast ? (allAnswered ? "Lihat Skor Akhir →" : "Kembali ke Soal 1") : "Soal Berikutnya →"}
           </button>
@@ -655,6 +754,9 @@
       panelLkpd.hidden = !isLkpd;
       panelKuis.hidden = isLkpd;
     }
+
+    const stageBody = document.querySelector(".stage-body");
+    if (stageBody) stageBody.scrollTop = 0;
   }
 
   function handleSelectAnswer(question, optionIndex) {
@@ -667,7 +769,9 @@
     const { answered, total } = getQuizScore();
     if (answered === total) {
       app.state.quizSubmitted = true;
-      setTimeout(() => app.playSfx("finish"), 220);
+      setTimeout(() => {
+        if (app.state.quizSubmitted) app.playSfx("finish");
+      }, 220);
     }
 
     saveQuizState();
@@ -698,7 +802,10 @@
   function deleteObservation(id) {
     const idx = app.state.observations.findIndex((r) => r.id === id);
     if (idx === -1) return;
+
     app.state.observations.splice(idx, 1);
+    lastObsCount = app.state.observations.length;
+    clampObsPage();
     app.safeSave(STORAGE_KEY_OBS, app.state.observations);
     app.playSfx("click");
     renderObservationsTable();
@@ -711,10 +818,12 @@
     if (app.state.observations.length === 0) return;
     app.showConfirm({
       title: "Kosongkan Tabel Pengamatan?",
-      message: `Seluruh ${app.state.observations.length} data pengamatan di tabel LKPD akan dihapus. Tindakan ini tidak mengubah catatan refleksimu.`,
+      message: "Seluruh " + app.state.observations.length + " data pengamatan di tabel LKPD akan dihapus. Tindakan ini tidak mengubah catatan refleksimu.",
       okLabel: "Ya, Kosongkan",
-      onConfirm: () => {
+      onConfirm() {
         app.state.observations = [];
+        lastObsCount = 0;
+        obsPage = 1;
         app.safeSave(STORAGE_KEY_OBS, []);
         app.playSfx("click");
         renderObservationsTable();
@@ -748,7 +857,7 @@
 
     const rEff = loadType === "lamp" && iVal > 0.001 ? vVal / iVal : rVal;
     const entry = {
-      id: `man-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: "man-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
       scenario: "Input manual",
       loadType,
       loadLabel: LOAD_LABELS[loadType],
@@ -767,31 +876,20 @@
     };
 
     app.state.observations.push(entry);
+    lastObsCount = app.state.observations.length;
+    obsPage = getObsTotalPages();
     app.safeSave(STORAGE_KEY_OBS, app.state.observations);
     app.playSfx("correct");
 
     vInput.value = "";
     rInput.value = "";
     iInput.value = "";
-    manualFormOpen = false;
-    const manualForm = document.getElementById("lkpd-manual-form");
-    if (manualForm) manualForm.hidden = true;
+    setManualFormOpen(false);
 
     renderObservationsTable();
     syncSimulation();
     syncFallbackIfOpen();
     app.showToast("Data manual berhasil ditambahkan ke tabel");
-  }
-
-  function showCopyFallback(text) {
-    const box = document.getElementById("lkpd-copy-fallback");
-    const ta = document.getElementById("lkpd-fallback-text");
-    if (!box || !ta) return;
-    ta.value = text;
-    copyPreviewOpen = true;
-    box.hidden = false;
-    ta.focus();
-    ta.select();
   }
 
   async function copySummary() {
@@ -826,8 +924,8 @@
       // Lanjut ke kotak salin manual
     }
 
-    showCopyFallback(text);
-    app.showToast("Gunakan kotak teks di bawah untuk menyalin manual");
+    setCopyFallbackOpen(true, text);
+    app.showToast("Gunakan kotak teks untuk menyalin manual");
   }
 
   function downloadSummary() {
@@ -846,8 +944,8 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       app.showToast("File ringkasan-lkpd-hukum-ohm.txt diunduh");
     } catch (err) {
-      showCopyFallback(text);
-      app.showToast("Unduhan dibatasi perangkat — salin teks dari kotak di bawah");
+      setCopyFallbackOpen(true, text);
+      app.showToast("Unduhan dibatasi perangkat — salin teks dari kotak ringkasan");
     }
   }
 
@@ -856,7 +954,7 @@
     if (nameEl) nameEl.value = studentName;
 
     ["q1", "q2", "q3"].forEach((key) => {
-      const ta = document.getElementById(`ref-${key}`);
+      const ta = document.getElementById("ref-" + key);
       if (ta) ta.value = app.state.reflections[key] || "";
     });
   }
@@ -872,22 +970,13 @@
     });
 
     onElEvent("btn-toggle-manual", "click", () => {
-      const form = document.getElementById("lkpd-manual-form");
-      if (!form) return;
-      manualFormOpen = !manualFormOpen;
-      form.hidden = !manualFormOpen;
       app.playSfx("click");
-      if (manualFormOpen) {
-        const manV = document.getElementById("man-v");
-        if (manV) manV.focus();
-      }
+      setManualFormOpen(!manualFormOpen);
     });
 
     onElEvent("btn-cancel-manual", "click", () => {
-      manualFormOpen = false;
-      const form = document.getElementById("lkpd-manual-form");
-      if (form) form.hidden = true;
       app.playSfx("click");
+      setManualFormOpen(false);
     });
 
     onElEvent("lkpd-manual-form", "submit", handleManualSubmit);
@@ -900,7 +989,7 @@
     });
 
     ["q1", "q2", "q3"].forEach((key) => {
-      onElEvent(`ref-${key}`, "input", (e) => {
+      onElEvent("ref-" + key, "input", (e) => {
         app.state.reflections[key] = e.target.value;
         saveReflections();
         syncFallbackIfOpen();
@@ -909,17 +998,36 @@
 
     onElEvent("btn-copy-lkpd", "click", copySummary);
     onElEvent("btn-download-lkpd", "click", downloadSummary);
-    onElEvent("btn-go-quiz", "click", () => {
-      app.playSfx("click");
-      activeTab = "kuis";
-      updateTabs();
-      renderQuiz();
-    });
 
     onElEvent("btn-close-fallback", "click", () => {
-      copyPreviewOpen = false;
-      const box = document.getElementById("lkpd-copy-fallback");
-      if (box) box.hidden = true;
+      app.playSfx("click");
+      setCopyFallbackOpen(false);
+    });
+  }
+
+  function initSubPager() {
+    const pagerFn =
+      window.LabApp && typeof window.LabApp.setupSubPager === "function"
+        ? window.LabApp.setupSubPager
+        : app && typeof app.setupSubPager === "function"
+          ? app.setupSubPager
+          : null;
+
+    if (!pagerFn) return;
+
+    lkpdPager = pagerFn({
+      pageSelector: "[data-lkpd-page]",
+      prevId: "lkpd-prev",
+      nextId: "lkpd-next",
+      infoId: "lkpd-page-info",
+      dotsId: "lkpd-dots",
+      nextLabel: "Lanjutan: Refleksi →",
+      doneLabel: "Lanjut Evaluasi Kuis →",
+      onDone() {
+        activeTab = "kuis";
+        updateTabs();
+        renderQuiz();
+      }
     });
   }
 
@@ -934,6 +1042,8 @@
       if (Array.isArray(savedObs) && app.state.observations.length === 0) {
         app.state.observations = savedObs;
       }
+      lastObsCount = Array.isArray(app.state.observations) ? app.state.observations.length : 0;
+      obsPage = 1;
 
       const savedRef = app.safeLoad(STORAGE_KEY_REF, null);
       if (savedRef && typeof savedRef === "object") {
@@ -958,12 +1068,22 @@
       buildMarkup();
       syncFormValues();
       bindEvents();
+      initSubPager();
       renderObservationsTable();
       renderQuiz();
       updateTabs();
     },
 
     onEnter() {
+      const obsLen = Array.isArray(app.state.observations) ? app.state.observations.length : 0;
+      if (obsLen > lastObsCount) {
+        obsPage = Math.max(1, Math.ceil(obsLen / OBS_PER_PAGE));
+        if (activeTab === "lkpd" && lkpdPager) {
+          lkpdPager.goTo(1);
+        }
+      }
+      lastObsCount = obsLen;
+      clampObsPage();
       renderObservationsTable();
       renderQuiz();
       updateTabs();
@@ -971,6 +1091,7 @@
     },
 
     refresh() {
+      clampObsPage();
       renderObservationsTable();
       syncFallbackIfOpen();
     }
