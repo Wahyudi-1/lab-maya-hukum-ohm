@@ -721,3 +721,421 @@ input[type="range"] {
     animation: none;
   }
 }
+/* =========================================================
+   Tahap 3C — Engine Simulasi Inti (Rangkaian SVG & Grafik)
+   ========================================================= */
+
+#screen-simulasi {
+  gap: 10px;
+}
+
+.sim-top-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scenario-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scenario-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  color: var(--text-main);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.scenario-btn.is-active {
+  background: #0c4a6e;
+  color: #ffffff;
+  border-color: #0c4a6e;
+}
+
+.scenario-tip {
+  flex: 1;
+  min-width: 240px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: #e0f2fe;
+  color: #0c4a6e;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.sim-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.2fr 0.92fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.sim-left-col,
+.sim-right-col {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.circuit-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.circuit-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.circuit-caption {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0c4a6e;
+}
+
+.flow-toggle {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-pill {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mini-pill.is-active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.circuit-svg {
+  width: 100%;
+  height: auto;
+  max-height: 345px;
+  display: block;
+  margin: 0 auto;
+  user-select: none;
+}
+
+.svg-clickable {
+  cursor: pointer;
+  outline: none;
+}
+
+.svg-clickable:focus-visible rect:first-of-type {
+  stroke: #facc15;
+  stroke-width: 3;
+}
+
+/* Pembacaan Digital */
+.readout-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.readout-box {
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.readout-box.is-primary {
+  background: #0c4a6e;
+  border-color: #0c4a6e;
+  color: #ffffff;
+}
+
+.readout-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.readout-box.is-primary .readout-label {
+  color: #bae6fd;
+}
+
+.readout-value {
+  font-size: clamp(1.02rem, 1.4vw, 1.25rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.readout-sub {
+  font-size: 0.72rem;
+  color: #fde047;
+  font-weight: 700;
+}
+
+/* Status Banner */
+.status-banner {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: 1.5px solid transparent;
+}
+
+.status-banner.is-normal {
+  background: var(--success-bg);
+  color: #14532d;
+  border-color: #86efac;
+}
+
+.status-banner.is-open,
+.status-banner.is-zero {
+  background: #e2e8f0;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+.status-banner.is-warning {
+  background: var(--warning-bg);
+  color: #78350f;
+  border-color: #fcd34d;
+}
+
+.status-banner.is-overload {
+  background: var(--danger-bg);
+  color: #7f1d1d;
+  border-color: #fca5a5;
+}
+
+/* Panel Kontrol Kanan */
+.control-card {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.control-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-switch {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+}
+
+.btn-switch.is-on {
+  background: var(--success);
+  color: #ffffff;
+}
+
+.btn-switch.is-off {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.load-selector {
+  display: flex;
+  gap: 4px;
+}
+
+.load-pill {
+  min-height: 44px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.load-pill.is-active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.slider-head strong {
+  color: #0c4a6e;
+  font-size: 1rem;
+}
+
+.slider-control {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-step {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  font-size: 1.35rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: grid;
+  place-items: center;
+}
+
+.btn-step:active {
+  background: #cbd5e1;
+}
+
+/* Grafik Canvas I-V */
+.graph-card {
+  flex: 1;
+  min-height: 185px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.graph-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.graph-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #0c4a6e;
+}
+
+.graph-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.graph-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot-ohmic { background: #0369a1; }
+.dot-lamp { background: #d97706; }
+.dot-live { background: #dc2626; }
+
+.canvas-wrap {
+  flex: 1;
+  min-height: 145px;
+  position: relative;
+}
+
+#sim-iv-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Tombol Aksi Bawah Kanan */
+.sim-action-bar {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr auto;
+  gap: 8px;
+}
+
+.btn-record {
+  font-size: 0.9rem;
+  padding: 10px 12px;
+}
+
+.btn-reset-outline {
+  color: var(--danger);
+  border-color: #fca5a5;
+  background: #fff5f5;
+  padding: 10px 14px;
+}
+
+/* Responsivitas Layar Sempit */
+@media (max-width: 960px) {
+  .sim-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .readout-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sim-action-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .btn-record {
+    grid-column: 1 / -1;
+  }
+
+  .canvas-wrap {
+    min-height: 190px;
+  }
+}
