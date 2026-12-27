@@ -1,6 +1,7 @@
 /* =========================================================
-   Lab Maya Hukum Ohm — lkpd-evaluasi.js (Tahap 3D)
+   Lab Maya Hukum Ohm — lkpd-evaluasi.js (Final, Patch Tahap 3E)
    Tabel Pengamatan LKPD, Refleksi, Ekspor Lokal & Kuis
+   Kompatibel Chrome 64+, Edge 79+, Firefox 67+, Opera 51+, Safari 12+
    ========================================================= */
 (() => {
   "use strict";
@@ -128,8 +129,13 @@
   }
 
   function parseIdNumber(raw) {
-    const cleaned = String(raw ?? "").trim().replace(",", ".");
-    return parseFloat(cleaned);
+    const str = raw === null || raw === undefined ? "" : String(raw);
+    return parseFloat(str.trim().replace(",", "."));
+  }
+
+  function onElEvent(id, eventName, handler) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener(eventName, handler);
   }
 
   function getQuizScore() {
@@ -164,6 +170,12 @@
     }
   }
 
+  function syncFallbackIfOpen() {
+    if (!copyPreviewOpen) return;
+    const ta = document.getElementById("lkpd-fallback-text");
+    if (ta) ta.value = buildSummaryText();
+  }
+
   /* ---------- Generator Ringkasan Teks LKPD ---------- */
   function buildSummaryText() {
     const obs = app.state.observations || [];
@@ -185,7 +197,7 @@
     } else {
       lines.push("No | Beban | V (V) | R (Ohm) | I (A) | V/I (Ohm) | P (W) | Ket.");
       obs.forEach((row, idx) => {
-        const ratio = row.currentA > 0.0001 ? fmt(row.vLoad / row.currentA, 1) : "-";
+        const ratio = row.switchClosed && row.currentA > 0.0001 ? fmt(row.vLoad / row.currentA, 1) : "-";
         const ket = row.switchClosed ? "ON" : "Sakelar OFF";
         lines.push(
           `${idx + 1} | ${row.loadLabel} | ${fmt(row.vLoad, 1)} | ${fmt(row.rEffective, 1)} | ${fmt(row.currentA, 3)} | ${ratio} | ${fmt(row.powerW, 2)} | ${ket}`
@@ -380,13 +392,10 @@
           <button type="button" class="btn btn-primary btn-sm" id="btn-empty-to-sim">Kembali ke Simulasi</button>
         </div>
       `;
-      const toSimBtn = document.getElementById("btn-empty-to-sim");
-      if (toSimBtn) {
-        toSimBtn.addEventListener("click", () => {
-          app.playSfx("click");
-          app.goToStep("simulasi");
-        });
-      }
+      onElEvent("btn-empty-to-sim", "click", () => {
+        app.playSfx("click");
+        app.goToStep("simulasi");
+      });
       return;
     }
 
@@ -530,13 +539,13 @@
         </section>
       `;
 
-      document.getElementById("btn-review-q1")?.addEventListener("click", () => {
+      onElEvent("btn-review-q1", "click", () => {
         app.playSfx("click");
         currentQuizIndex = 0;
         renderQuiz();
       });
-      document.getElementById("btn-restart-quiz")?.addEventListener("click", resetQuiz);
-      document.getElementById("btn-to-creator")?.addEventListener("click", () => {
+      onElEvent("btn-restart-quiz", "click", resetQuiz);
+      onElEvent("btn-to-creator", "click", () => {
         app.playSfx("click");
         app.goToStep("kreator");
       });
@@ -609,7 +618,7 @@
       btn.addEventListener("click", () => handleSelectAnswer(q, Number(btn.dataset.optIdx)));
     });
 
-    document.getElementById("btn-q-prev")?.addEventListener("click", () => {
+    onElEvent("btn-q-prev", "click", () => {
       if (currentQuizIndex > 0) {
         app.playSfx("click");
         currentQuizIndex -= 1;
@@ -617,7 +626,7 @@
       }
     });
 
-    document.getElementById("btn-q-next")?.addEventListener("click", () => {
+    onElEvent("btn-q-next", "click", () => {
       app.playSfx("click");
       if (isLast) {
         currentQuizIndex = allAnswered ? total : 0;
@@ -627,7 +636,7 @@
       renderQuiz();
     });
 
-    document.getElementById("btn-q-reset")?.addEventListener("click", confirmResetQuiz);
+    onElEvent("btn-q-reset", "click", confirmResetQuiz);
   }
 
   /* ---------- Aksi Pengguna LKPD & Kuis ---------- */
@@ -662,6 +671,7 @@
     }
 
     saveQuizState();
+    syncFallbackIfOpen();
     renderQuiz();
   }
 
@@ -670,6 +680,7 @@
     app.state.quizSubmitted = false;
     currentQuizIndex = 0;
     saveQuizState();
+    syncFallbackIfOpen();
     app.playSfx("click");
     renderQuiz();
     app.showToast("Kuis direset — silakan kerjakan kembali");
@@ -692,6 +703,7 @@
     app.playSfx("click");
     renderObservationsTable();
     syncSimulation();
+    syncFallbackIfOpen();
     app.showToast("Satu baris data dihapus");
   }
 
@@ -707,6 +719,7 @@
         app.playSfx("click");
         renderObservationsTable();
         syncSimulation();
+        syncFallbackIfOpen();
         app.showToast("Tabel pengamatan dikosongkan");
       }
     });
@@ -720,7 +733,9 @@
     const iInput = document.getElementById("man-i");
     if (!loadSel || !vInput || !rInput || !iInput) return;
 
-    const loadType = LOAD_LABELS[loadSel.value] ? loadSel.value : "resistor";
+    const loadType = Object.prototype.hasOwnProperty.call(LOAD_LABELS, loadSel.value)
+      ? loadSel.value
+      : "resistor";
     const vVal = parseIdNumber(vInput.value);
     const rVal = parseIdNumber(rInput.value);
     const iVal = parseIdNumber(iInput.value);
@@ -759,10 +774,12 @@
     rInput.value = "";
     iInput.value = "";
     manualFormOpen = false;
-    document.getElementById("lkpd-manual-form").hidden = true;
+    const manualForm = document.getElementById("lkpd-manual-form");
+    if (manualForm) manualForm.hidden = true;
 
     renderObservationsTable();
     syncSimulation();
+    syncFallbackIfOpen();
     app.showToast("Data manual berhasil ditambahkan ke tabel");
   }
 
@@ -787,7 +804,7 @@
         app.showToast("Ringkasan LKPD berhasil disalin!");
         return;
       }
-    } catch (_) {
+    } catch (err) {
       // Lanjut ke fallback execCommand
     }
 
@@ -805,7 +822,7 @@
         app.showToast("Ringkasan LKPD berhasil disalin!");
         return;
       }
-    } catch (_) {
+    } catch (err) {
       // Lanjut ke kotak salin manual
     }
 
@@ -828,7 +845,7 @@
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       app.showToast("File ringkasan-lkpd-hukum-ohm.txt diunduh");
-    } catch (_) {
+    } catch (err) {
       showCopyFallback(text);
       app.showToast("Unduhan dibatasi perangkat — salin teks dari kotak di bawah");
     }
@@ -854,47 +871,52 @@
       });
     });
 
-    document.getElementById("btn-toggle-manual")?.addEventListener("click", () => {
+    onElEvent("btn-toggle-manual", "click", () => {
       const form = document.getElementById("lkpd-manual-form");
       if (!form) return;
       manualFormOpen = !manualFormOpen;
       form.hidden = !manualFormOpen;
       app.playSfx("click");
-      if (manualFormOpen) document.getElementById("man-v")?.focus();
+      if (manualFormOpen) {
+        const manV = document.getElementById("man-v");
+        if (manV) manV.focus();
+      }
     });
 
-    document.getElementById("btn-cancel-manual")?.addEventListener("click", () => {
+    onElEvent("btn-cancel-manual", "click", () => {
       manualFormOpen = false;
       const form = document.getElementById("lkpd-manual-form");
       if (form) form.hidden = true;
       app.playSfx("click");
     });
 
-    document.getElementById("lkpd-manual-form")?.addEventListener("submit", handleManualSubmit);
-    document.getElementById("btn-clear-obs")?.addEventListener("click", confirmClearObservations);
+    onElEvent("lkpd-manual-form", "submit", handleManualSubmit);
+    onElEvent("btn-clear-obs", "click", confirmClearObservations);
 
-    document.getElementById("lkpd-student-name")?.addEventListener("input", (e) => {
+    onElEvent("lkpd-student-name", "input", (e) => {
       studentName = e.target.value;
       app.safeSave(STORAGE_KEY_STUDENT, studentName);
+      syncFallbackIfOpen();
     });
 
     ["q1", "q2", "q3"].forEach((key) => {
-      document.getElementById(`ref-${key}`)?.addEventListener("input", (e) => {
+      onElEvent(`ref-${key}`, "input", (e) => {
         app.state.reflections[key] = e.target.value;
         saveReflections();
+        syncFallbackIfOpen();
       });
     });
 
-    document.getElementById("btn-copy-lkpd")?.addEventListener("click", copySummary);
-    document.getElementById("btn-download-lkpd")?.addEventListener("click", downloadSummary);
-    document.getElementById("btn-go-quiz")?.addEventListener("click", () => {
+    onElEvent("btn-copy-lkpd", "click", copySummary);
+    onElEvent("btn-download-lkpd", "click", downloadSummary);
+    onElEvent("btn-go-quiz", "click", () => {
       app.playSfx("click");
       activeTab = "kuis";
       updateTabs();
       renderQuiz();
     });
 
-    document.getElementById("btn-close-fallback")?.addEventListener("click", () => {
+    onElEvent("btn-close-fallback", "click", () => {
       copyPreviewOpen = false;
       const box = document.getElementById("lkpd-copy-fallback");
       if (box) box.hidden = true;
@@ -945,14 +967,12 @@
       renderObservationsTable();
       renderQuiz();
       updateTabs();
-      if (copyPreviewOpen) {
-        const ta = document.getElementById("lkpd-fallback-text");
-        if (ta) ta.value = buildSummaryText();
-      }
+      syncFallbackIfOpen();
     },
 
     refresh() {
       renderObservationsTable();
+      syncFallbackIfOpen();
     }
   };
 })();
