@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Laboratorium Maya Hukum Ohm</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <main class="lab-stage" id="lab-stage" role="application" aria-label="Laboratorium Maya Hukum Ohm">
+    <!-- Header Navigasi SPA -->
+    <header class="stage-header">
+      <div class="header-left">
+        <span class="app-badge" aria-hidden="true">⚡</span>
+        <div class="header-titles">
+          <h1 class="app-title">Lab Maya Hukum Ohm</h1>
+          <p class="progress-label" id="progress-label" aria-live="polite">Langkah 1 dari 5: Laman Muka</p>
+        </div>
+      </div>
+
+      <nav class="step-nav" id="step-nav" aria-label="Navigasi langkah praktikum">
+        <button type="button" class="step-pill is-active" data-goto="cover">1. Muka</button>
+        <button type="button" class="step-pill" data-goto="panduan">2. Panduan</button>
+        <button type="button" class="step-pill" data-goto="simulasi">3. Simulasi</button>
+        <button type="button" class="step-pill" data-goto="lkpd">4. LKPD &amp; Kuis</button>
+        <button type="button" class="step-pill" data-goto="kreator">5. Kreator</button>
+      </nav>
+
+      <div class="header-right">
+        <button
+          type="button"
+          class="btn-icon"
+          id="btn-mute"
+          aria-pressed="false"
+          aria-label="Matikan efek suara"
+          title="Suara Aktif"
+        >🔊</button>
+      </div>
+    </header>
+
+    <!-- Area Konten Utama (5 Layar SPA) -->
+    <section class="stage-body">
+      <!-- Langkah 1: Laman Muka (Cover) - Bersih dari nama kreator -->
+      <article class="screen" data-screen="cover" id="screen-cover"></article>
+
+      <!-- Langkah 2: Panduan & Teori -->
+      <article class="screen" data-screen="panduan" id="screen-panduan" hidden></article>
+
+      <!-- Langkah 3: Aktivitas Interaktif / Simulasi -->
+      <article class="screen" data-screen="simulasi" id="screen-simulasi" hidden></article>
+
+      <!-- Langkah 4: LKPD & Evaluasi -->
+      <article class="screen" data-screen="lkpd" id="screen-lkpd" hidden></article>
+
+      <!-- Langkah 5: Identitas Kreator (Halaman Belakang) -->
+      <article class="screen" data-screen="kreator" id="screen-kreator" hidden></article>
+    </section>
+
+    <!-- Footer Navigasi Bawah -->
+    <footer class="stage-footer">
+      <button type="button" class="btn btn-secondary" id="btn-prev" disabled>← Sebelumnya</button>
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="progress-fill" style="width: 20%;"></div>
+      </div>
+      <button type="button" class="btn btn-primary" id="btn-next">Berikutnya →</button>
+    </footer>
+  </main>
+
+  <!-- Toast Notifikasi Inline (Pengganti alert/confirm) -->
+  <div class="toast" id="lab-toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Modal Konfirmasi Inline -->
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+    <div class="modal-card">
+      <h2 id="confirm-title">Konfirmasi Reset</h2>
+      <p id="confirm-message">Apakah kamu yakin ingin mereset eksperimen ini?</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="confirm-cancel">Batal</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">Ya, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/audio.js"></script>
+  <script src="./js/simulation.js"></script>
+  <script src="./js/lkpd-evaluasi.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
