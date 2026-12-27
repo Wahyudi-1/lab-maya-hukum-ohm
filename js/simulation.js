@@ -1,5 +1,5 @@
 /* =========================================================
-   Lab Maya Hukum Ohm — simulation.js (Tahap 3C)
+   Lab Maya Hukum Ohm — simulation.js (Tahap 3C) 
    Engine simulasi fisika, SVG interaktif & grafik I-V Canvas
    ========================================================= */
 (() => {
