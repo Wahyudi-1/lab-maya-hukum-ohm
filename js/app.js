@@ -1,6 +1,6 @@
 /* =========================================================
-   Lab Maya Hukum Ohm — app.js (Final, Patch Tahap 3E)
-   Router SPA, state global, Cover, Panduan & Kreator
+   Lab Maya Hukum Ohm — app.js (Zero-Scroll + Paginasi)
+   Router SPA, state global, Cover, Panduan berhalaman & Kreator
    Kompatibel Chrome 64+, Edge 79+, Firefox 67+, Opera 51+, Safari 12+
    ========================================================= */
 (() => {
@@ -34,6 +34,8 @@
   let toastTimer = null;
   let confirmCallback = null;
   let lastFocusedEl = null;
+  let teoriPager = null;
+  let prosedurPager = null;
 
   /* ---------- Helper Keamanan & Penyimpanan ---------- */
   function escapeHtml(text) {
@@ -72,6 +74,93 @@
         // Abaikan bila perangkat tidak mendukung Web Audio API
       }
     }
+  }
+
+  /* ---------- Helper Paginasi Sub-Halaman (Zero-Scroll) ---------- */
+  function setupSubPager(config) {
+    const pages = document.querySelectorAll(config.pageSelector);
+    const prevBtn = document.getElementById(config.prevId);
+    const nextBtn = document.getElementById(config.nextId);
+    const infoEl = document.getElementById(config.infoId);
+    const dotsEl = config.dotsId ? document.getElementById(config.dotsId) : null;
+    const total = pages.length;
+    let current = 1;
+
+    if (!total) return null;
+
+    function render() {
+      for (let i = 0; i < total; i += 1) {
+        pages[i].hidden = (i + 1) !== current;
+      }
+
+      if (prevBtn) {
+        prevBtn.disabled = current <= 1;
+      }
+
+      if (nextBtn) {
+        const atEnd = current >= total;
+        nextBtn.textContent = atEnd
+          ? (config.doneLabel || "Selesai")
+          : (config.nextLabel || "Lanjutan →");
+        nextBtn.disabled = atEnd && typeof config.onDone !== "function";
+      }
+
+      if (infoEl) {
+        infoEl.textContent = "Halaman " + current + " dari " + total;
+      }
+
+      if (dotsEl) {
+        let dotsHtml = "";
+        for (let d = 1; d <= total; d += 1) {
+          dotsHtml +=
+            '<span class="subpage-dot' +
+            (d === current ? " is-active" : "") +
+            '" aria-hidden="true"></span>';
+        }
+        dotsEl.innerHTML = dotsHtml;
+      }
+
+      const stageBody = document.querySelector(".stage-body");
+      if (stageBody) stageBody.scrollTop = 0;
+    }
+
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => {
+        if (current > 1) {
+          current -= 1;
+          playSfx("click");
+          render();
+        }
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        if (current < total) {
+          current += 1;
+          playSfx("click");
+          render();
+        } else if (typeof config.onDone === "function") {
+          playSfx("click");
+          config.onDone();
+        }
+      });
+    }
+
+    render();
+
+    return {
+      goTo(pageNum) {
+        current = Math.min(total, Math.max(1, Number(pageNum) || 1));
+        render();
+      },
+      getCurrent() {
+        return current;
+      },
+      getTotal() {
+        return total;
+      }
+    };
   }
 
   /* ---------- Notifikasi Toast & Modal Konfirmasi Inline ---------- */
@@ -225,13 +314,14 @@
       theoryBtn.addEventListener("click", () => {
         playSfx("click");
         appState.panduanTab = "teori";
+        if (teoriPager) teoriPager.goTo(1);
         updatePanduanTabs();
         goToStep("panduan");
       });
     }
   }
 
-  /* ---------- Render Layar 2: Panduan & Teori ---------- */
+  /* ---------- Render Layar 2: Panduan & Teori (Paginasi Zero-Scroll) ---------- */
   function renderPanduan() {
     const container = document.getElementById("screen-panduan");
     if (!container) return;
@@ -252,10 +342,11 @@
         </div>
       </div>
 
-      <!-- Panel Teori -->
+      <!-- Panel 1: Teori (2 sub-halaman) -->
       <div id="panel-teori" role="tabpanel" aria-labelledby="tab-teori" class="panduan-panel">
-        <div class="theory-grid">
-          <section class="card">
+        <!-- Teori Hal 1/2 -->
+        <div class="theory-grid panduan-page" data-teori-page="1">
+          <section class="card panduan-card">
             <h3>Bunyi &amp; Rumus Hukum Ohm</h3>
             <p>
               Pada suhu tetap, kuat arus listrik (<strong><i>I</i></strong>) yang mengalir melalui suatu penghantar
@@ -282,24 +373,19 @@
             </p>
           </section>
 
-          <section class="card">
+          <section class="card panduan-card">
             <h3>Konduktor Ohmik vs. Non-Ohmik</h3>
             <figure class="mini-figure">
               <svg viewBox="0 0 320 175" class="diagram-svg" role="img" aria-label="Perbandingan grafik I terhadap V pada konduktor ohmik dan non-ohmik">
                 <rect width="320" height="175" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
-                <!-- Grid -->
                 <path d="M 48 56 H 288 M 48 88 H 288 M 48 120 H 288 M 108 24 V 146 M 168 24 V 146 M 228 24 V 146" stroke="#e2e8f0" stroke-width="1"/>
-                <!-- Sumbu -->
                 <path d="M 48 22 V 146 H 294" fill="none" stroke="#0f172a" stroke-width="2.5"/>
                 <polygon points="48,16 43,26 53,26" fill="#0f172a"/>
                 <polygon points="300,146 290,141 290,151" fill="#0f172a"/>
                 <text x="36" y="28" text-anchor="end" fill="#0f172a" font-size="12" font-weight="800">I</text>
                 <text x="292" y="165" text-anchor="end" fill="#0f172a" font-size="12" font-weight="800">V (Tegangan)</text>
-                <!-- Garis Ohmik -->
                 <line x1="48" y1="146" x2="268" y2="38" stroke="#0369a1" stroke-width="3.5" stroke-linecap="round"/>
-                <!-- Kurva Non-Ohmik (Lampu Pijar) -->
                 <path d="M 48 146 Q 130 88 272 74" fill="none" stroke="#d97706" stroke-width="3.5" stroke-dasharray="7 5" stroke-linecap="round"/>
-                <!-- Legenda -->
                 <rect x="132" y="102" width="152" height="38" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
                 <line x1="140" y1="115" x2="162" y2="115" stroke="#0369a1" stroke-width="3"/>
                 <text x="168" y="119" fill="#0f172a" font-size="11" font-weight="700">Ohmik (linear)</text>
@@ -309,23 +395,26 @@
               <figcaption>Kemiringan grafik <i>I–V</i> pada resistor tetap bernilai konstan (<i>1/R</i>), sedangkan pada lampu pijar melandai karena hambatan filamen meningkat saat memanas.</figcaption>
             </figure>
           </section>
+        </div>
 
-          <section class="card card-span-2">
+        <!-- Teori Hal 2/2 -->
+        <div class="theory-grid theory-single panduan-page" data-teori-page="2" hidden>
+          <section class="card panduan-card">
             <h3>Cara Memasang Alat Ukur yang Benar</h3>
+            <p class="panduan-lead">
+              Salah memasang alat ukur dapat menghasilkan pembacaan keliru atau merusak alat di laboratorium nyata. Perhatikan perbedaan posisi kedua alat ukur berikut:
+            </p>
             <div class="meter-diagrams">
               <figure class="mini-figure">
                 <svg viewBox="0 0 320 165" class="diagram-svg" role="img" aria-label="Skema pemasangan amperemeter secara seri">
                   <rect width="320" height="165" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
                   <path d="M 46 38 H 124 M 164 38 H 268 V 60 M 268 110 V 136 H 46 V 92 M 46 76 V 38" fill="none" stroke="#0369a1" stroke-width="3.5"/>
-                  <!-- Baterai -->
                   <line x1="28" y1="76" x2="64" y2="76" stroke="#0f172a" stroke-width="3"/>
                   <line x1="36" y1="90" x2="56" y2="90" stroke="#0f172a" stroke-width="5"/>
                   <text x="20" y="72" fill="#b91c1c" font-size="13" font-weight="800">+</text>
                   <text x="20" y="102" fill="#334155" font-size="15" font-weight="800">−</text>
-                  <!-- Amperemeter Seri -->
                   <circle cx="144" cy="38" r="20" fill="#ffffff" stroke="#0369a1" stroke-width="3"/>
                   <text x="144" y="44" text-anchor="middle" fill="#0369a1" font-size="17" font-weight="900">A</text>
-                  <!-- Resistor -->
                   <rect x="255" y="60" width="26" height="50" rx="4" fill="#fde68a" stroke="#92400e" stroke-width="2.5"/>
                   <text x="242" y="90" text-anchor="end" fill="#0f172a" font-size="13" font-weight="800">R</text>
                 </svg>
@@ -336,19 +425,15 @@
                 <svg viewBox="0 0 320 165" class="diagram-svg" role="img" aria-label="Skema pemasangan voltmeter secara paralel">
                   <rect width="320" height="165" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
                   <path d="M 46 38 H 124 M 200 38 H 274 V 136 H 46 V 92 M 46 76 V 38" fill="none" stroke="#0369a1" stroke-width="3.5"/>
-                  <!-- Cabang Paralel -->
                   <path d="M 96 38 V 92 H 142 M 182 92 H 228 V 38" fill="none" stroke="#d97706" stroke-width="3"/>
                   <circle cx="96" cy="38" r="4.5" fill="#d97706"/>
                   <circle cx="228" cy="38" r="4.5" fill="#d97706"/>
-                  <!-- Baterai -->
                   <line x1="28" y1="76" x2="64" y2="76" stroke="#0f172a" stroke-width="3"/>
                   <line x1="36" y1="90" x2="56" y2="90" stroke="#0f172a" stroke-width="5"/>
                   <text x="20" y="72" fill="#b91c1c" font-size="13" font-weight="800">+</text>
                   <text x="20" y="102" fill="#334155" font-size="15" font-weight="800">−</text>
-                  <!-- Resistor -->
                   <rect x="124" y="25" width="76" height="26" rx="4" fill="#fde68a" stroke="#92400e" stroke-width="2.5"/>
                   <text x="162" y="18" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="800">R</text>
-                  <!-- Voltmeter Paralel -->
                   <circle cx="162" cy="92" r="20" fill="#ffffff" stroke="#d97706" stroke-width="3"/>
                   <text x="162" y="98" text-anchor="middle" fill="#92400e" font-size="17" font-weight="900">V</text>
                 </svg>
@@ -357,39 +442,83 @@
             </div>
           </section>
         </div>
+
+        <nav class="subpager" aria-label="Navigasi sub-halaman teori">
+          <button type="button" class="btn btn-secondary" id="teori-prev" disabled>← Sebelumnya</button>
+          <div class="subpager-center">
+            <span class="subpage-dots" id="teori-dots"></span>
+            <span class="subpager-info" id="teori-page-info">Halaman 1 dari 2</span>
+          </div>
+          <button type="button" class="btn btn-primary" id="teori-next">Lanjutan →</button>
+        </nav>
       </div>
 
-      <!-- Panel Prosedur Percobaan -->
+      <!-- Panel 2: Prosedur Percobaan (2 sub-halaman) -->
       <div id="panel-prosedur" role="tabpanel" aria-labelledby="tab-prosedur" class="panduan-panel" hidden>
-        <div class="procedure-grid">
-          <section class="card">
+        <!-- Prosedur Hal 1/2 -->
+        <div class="procedure-grid panduan-page" data-prosedur-page="1">
+          <section class="card panduan-card">
             <h3>Alat &amp; Variabel Simulasi</h3>
             <ul class="clean-list">
               <li><strong>Catu Daya DC (<i>V</i>):</strong> mengatur tegangan dari <code>0,0 V</code> hingga <code>24,0 V</code> (kelipatan <code>0,5 V</code>).</li>
-              <li><strong>Hambatan / Beban (<i>R</i>):</strong> memilih resistor tetap, resistor variabel, atau lampu pijar (<code>5 Ω</code> – <code>100 Ω</code>, kelipatan <code>5 Ω</code>).</li>
-              <li><strong>Sakelar:</strong> memutus (<em>Buka</em>) atau menyambungkan (<em>Tutup</em>) aliran arus pada rangkaian.</li>
-              <li><strong>Amperemeter &amp; Voltmeter:</strong> membaca nilai arus <i>I</i> (A / mA) dan tegangan <i>V</i> secara real-time.</li>
-              <li><strong>Grafik <i>I–V</i>:</strong> menampilkan titik data eksperimen untuk dibandingkan kelurusannya.</li>
+              <li><strong>Hambatan / Beban (<i>R</i>):</strong> memilih resistor karbon, resistor variabel, atau lampu pijar (<code>5 Ω</code> – <code>100 Ω</code>, kelipatan <code>5 Ω</code>).</li>
+              <li><strong>Sakelar:</strong> memutus (<em>OFF</em>) atau menyambungkan (<em>ON</em>) aliran arus pada rangkaian.</li>
+              <li><strong>Amperemeter &amp; Voltmeter:</strong> membaca arus <i>I</i> (A / mA) dan tegangan <i>V</i> secara real-time.</li>
+              <li><strong>Grafik <i>I–V</i>:</strong> menampilkan kurva teoritis dan titik data eksperimenmu secara langsung.</li>
             </ul>
           </section>
 
-          <section class="card">
+          <section class="card panduan-card">
+            <h3>3 Skenario Eksplorasi</h3>
+            <div class="scenario-mini-list">
+              <div class="scenario-mini-item">
+                <span class="scenario-mini-badge">Skenario 1</span>
+                <div>
+                  <strong>R Tetap, V Berubah</strong>
+                  <p>Kunci <i>R</i> = 20 Ω pada resistor karbon, ubah <i>V</i> bertahap untuk membuktikan <i>I ∝ V</i>.</p>
+                </div>
+              </div>
+              <div class="scenario-mini-item">
+                <span class="scenario-mini-badge">Skenario 2</span>
+                <div>
+                  <strong>V Tetap, R Berubah</strong>
+                  <p>Pertahankan <i>V</i> = 12,0 V, naikkan <i>R</i> bertahap untuk mengamati penurunan arus <i>I</i> dan daya <i>P</i>.</p>
+                </div>
+              </div>
+              <div class="scenario-mini-item">
+                <span class="scenario-mini-badge is-amber">Skenario 3</span>
+                <div>
+                  <strong>Ohmik vs. Non-Ohmik</strong>
+                  <p>Ganti beban ke lampu pijar dan bandingkan kelengkungan kurva <i>I–V</i> terhadap resistor ideal.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Prosedur Hal 2/2 -->
+        <div class="procedure-grid procedure-single panduan-page" data-prosedur-page="2" hidden>
+          <section class="card panduan-card">
             <h3>Langkah Praktikum</h3>
-            <ol class="step-list">
-              <li>Buka layar <strong>3. Simulasi</strong>, pastikan sakelar dalam posisi <strong>Tutup (ON)</strong> agar arus dapat mengalir.</li>
-              <li><strong>Skenario 1 (<i>R</i> tetap, <i>V</i> berubah):</strong> pilih <em>Resistor Karbon</em>, kunci <i>R</i> di <code>20 Ω</code>, lalu ubah tegangan <i>V</i> bertahap (misal 4 V, 8 V, 12 V, 16 V). Tekan <strong>Catat ke LKPD</strong> pada tiap nilai.</li>
-              <li><strong>Skenario 2 (<i>V</i> tetap, <i>R</i> berubah):</strong> atur <i>V</i> tetap pada <code>12,0 V</code>, lalu naikkan nilai <i>R</i> bertahap (10 Ω, 20 Ω, 40 Ω, 60 Ω). Amati perubahan arus <i>I</i> dan daya <i>P</i>.</li>
-              <li><strong>Skenario 3 (Ohmik vs. Non-Ohmik):</strong> ganti beban ke <em>Lampu Pijar</em>, geser tegangan dari rendah ke tinggi, lalu amati kelengkungan kurva pada grafik <i>I–V</i>.</li>
-              <li>Buka layar <strong>4. LKPD &amp; Kuis</strong>, lengkapi pertanyaan refleksi berdasarkan data pengamatanmu, lalu kerjakan 5 soal evaluasi.</li>
-              <li>Gunakan tombol <strong>Salin Ringkasan</strong> bila ingin menyimpan catatan ke dokumen pribadimu.</li>
+            <ol class="step-list step-list-2col">
+              <li>Buka layar <strong>3. Simulasi</strong>, pastikan sakelar dalam posisi <strong>ON</strong> agar arus dapat mengalir.</li>
+              <li><strong>Skenario 1 (<i>R</i> tetap):</strong> pilih <em>Resistor Karbon</em>, kunci <i>R</i> di <code>20 Ω</code>, ubah <i>V</i> (4 → 8 → 12 → 16 V), lalu tekan <strong>Catat ke LKPD</strong>.</li>
+              <li><strong>Skenario 2 (<i>V</i> tetap):</strong> atur <i>V</i> tetap di <code>12,0 V</code>, lalu naikkan <i>R</i> (10 → 20 → 40 → 60 Ω). Amati perubahan arus <i>I</i> dan daya <i>P</i>.</li>
+              <li><strong>Skenario 3 (Lampu Pijar):</strong> ganti beban ke <em>Lampu Pijar</em>, geser <i>V</i> dari rendah ke tinggi, lalu amati kelengkungan grafik <i>I–V</i>.</li>
+              <li>Buka layar <strong>4. LKPD &amp; Evaluasi</strong>, lengkapi jawaban refleksi dari datamu, lalu kerjakan 5 soal kuis evaluasi.</li>
+              <li>Gunakan tombol <strong>Salin Ringkasan</strong> atau <strong>Unduh (.txt)</strong> untuk menyimpan hasil praktikum secara lokal.</li>
             </ol>
           </section>
         </div>
 
-        <div class="cta-strip">
-          <span>Sudah memahami konsep dan langkah percobaan?</span>
-          <button type="button" class="btn btn-primary" id="btn-go-sim-from-guide">Menuju Simulasi →</button>
-        </div>
+        <nav class="subpager" aria-label="Navigasi sub-halaman prosedur">
+          <button type="button" class="btn btn-secondary" id="prosedur-prev" disabled>← Sebelumnya</button>
+          <div class="subpager-center">
+            <span class="subpage-dots" id="prosedur-dots"></span>
+            <span class="subpager-info" id="prosedur-page-info">Halaman 1 dari 2</span>
+          </div>
+          <button type="button" class="btn btn-primary" id="prosedur-next">Lanjutan →</button>
+        </nav>
       </div>
     `;
 
@@ -401,13 +530,33 @@
       });
     });
 
-    const goSimBtn = document.getElementById("btn-go-sim-from-guide");
-    if (goSimBtn) {
-      goSimBtn.addEventListener("click", () => {
-        playSfx("click");
+    teoriPager = setupSubPager({
+      pageSelector: "[data-teori-page]",
+      prevId: "teori-prev",
+      nextId: "teori-next",
+      infoId: "teori-page-info",
+      dotsId: "teori-dots",
+      nextLabel: "Lanjutan →",
+      doneLabel: "Prosedur Percobaan →",
+      onDone() {
+        appState.panduanTab = "prosedur";
+        if (prosedurPager) prosedurPager.goTo(1);
+        updatePanduanTabs();
+      }
+    });
+
+    prosedurPager = setupSubPager({
+      pageSelector: "[data-prosedur-page]",
+      prevId: "prosedur-prev",
+      nextId: "prosedur-next",
+      infoId: "prosedur-page-info",
+      dotsId: "prosedur-dots",
+      nextLabel: "Lanjutan →",
+      doneLabel: "Menuju Simulasi →",
+      onDone() {
         goToStep("simulasi");
-      });
-    }
+      }
+    });
 
     updatePanduanTabs();
   }
@@ -427,6 +576,9 @@
       panelTeori.hidden = !isTeori;
       panelProsedur.hidden = isTeori;
     }
+
+    const stageBody = document.querySelector(".stage-body");
+    if (stageBody) stageBody.scrollTop = 0;
   }
 
   /* ---------- Placeholder Aman Bila Modul Belum Dimuat ---------- */
@@ -472,7 +624,7 @@
           <section class="card">
             <h3>Kredit Aset Visual &amp; Audio</h3>
             <ul class="clean-list">
-              <li><strong>Visual &amp; Diagram:</strong> Seluruh ilustrasi, skema rangkaian, ikon, dan grafik dibuat dengan <strong>SVG kustom dan HTML5 Canvas</strong> lokal (tidak menggunakan aset gambar pihak ketiga maupun gambar buatan AI).</li>
+              <li><strong>Visual &amp; Diagram:</strong> Seluruh ilustrasi, skema rangkaian, ikon, dan grafik dibuat dengan <strong>SVG kustom dan HTML5 Canvas</strong> lokal (tidak menggunakan aset pihak ketiga maupun gambar buatan AI).</li>
               <li><strong>Audio Efek (SFX):</strong> Dihasilkan secara offline melalui <strong>Web Audio API</strong> langsung di peramban (tanpa berkas audio eksternal).</li>
               <li><strong>Tipografi:</strong> Menggunakan <em>system font stack</em> perangkat agar tajam, cepat, dan 100% offline.</li>
             </ul>
@@ -538,12 +690,12 @@
 
     const progressText = document.getElementById("progress-label");
     if (progressText) {
-      progressText.textContent = `Langkah ${index + 1} dari ${STEPS.length}: ${STEPS[index].label}`;
+      progressText.textContent = "Langkah " + (index + 1) + " dari " + STEPS.length + ": " + STEPS[index].label;
     }
 
     const progressFill = document.getElementById("progress-fill");
     if (progressFill) {
-      progressFill.style.width = `${Math.round(((index + 1) / STEPS.length) * 100)}%`;
+      progressFill.style.width = Math.round(((index + 1) / STEPS.length) * 100) + "%";
     }
 
     const prevBtn = document.getElementById("btn-prev");
@@ -587,7 +739,8 @@
     escapeHtml,
     safeSave,
     safeLoad,
-    playSfx
+    playSfx,
+    setupSubPager
   };
 
   /* ---------- Inisialisasi Utama ---------- */
