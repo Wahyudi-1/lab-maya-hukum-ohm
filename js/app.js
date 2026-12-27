@@ -1,6 +1,7 @@
 /* =========================================================
-   Lab Maya Hukum Ohm — app.js (Tahap 3B)
-   Router SPA, state global, Cover, Panduan & Kreator 
+   Lab Maya Hukum Ohm — app.js (Final, Patch Tahap 3E)
+   Router SPA, state global, Cover, Panduan & Kreator
+   Kompatibel Chrome 64+, Edge 79+, Firefox 67+, Opera 51+, Safari 12+
    ========================================================= */
 (() => {
   "use strict";
@@ -36,18 +37,19 @@
 
   /* ---------- Helper Keamanan & Penyimpanan ---------- */
   function escapeHtml(text) {
-    return String(text ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#39;");
+    const str = text === null || text === undefined ? "" : String(text);
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function safeSave(key, data) {
     try {
       localStorage.setItem(key, JSON.stringify(data));
-    } catch (_) {
+    } catch (err) {
       // Fallback diam-diam ke state memori jika iframe membatasi storage
     }
   }
@@ -56,7 +58,7 @@
     try {
       const raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : fallback;
-    } catch (_) {
+    } catch (err) {
       return fallback;
     }
   }
@@ -66,7 +68,7 @@
     if (window.LabAudio && typeof window.LabAudio[methodName] === "function") {
       try {
         window.LabAudio[methodName]();
-      } catch (_) {
+      } catch (err) {
         // Abaikan bila perangkat tidak mendukung Web Audio API
       }
     }
@@ -76,7 +78,7 @@
   function showToast(message, durationMs = 2600) {
     const toast = document.getElementById("lab-toast");
     if (!toast) return;
-    toast.textContent = String(message ?? "");
+    toast.textContent = message === null || message === undefined ? "" : String(message);
     toast.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
@@ -92,6 +94,7 @@
     if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
       lastFocusedEl.focus();
     }
+    lastFocusedEl = null;
   }
 
   function showConfirm({ title, message, okLabel = "Ya, Lanjutkan", onConfirm }) {
@@ -378,7 +381,7 @@
               <li><strong>Skenario 2 (<i>V</i> tetap, <i>R</i> berubah):</strong> atur <i>V</i> tetap pada <code>12,0 V</code>, lalu naikkan nilai <i>R</i> bertahap (10 Ω, 20 Ω, 40 Ω, 60 Ω). Amati perubahan arus <i>I</i> dan daya <i>P</i>.</li>
               <li><strong>Skenario 3 (Ohmik vs. Non-Ohmik):</strong> ganti beban ke <em>Lampu Pijar</em>, geser tegangan dari rendah ke tinggi, lalu amati kelengkungan kurva pada grafik <i>I–V</i>.</li>
               <li>Buka layar <strong>4. LKPD &amp; Kuis</strong>, lengkapi pertanyaan refleksi berdasarkan data pengamatanmu, lalu kerjakan 5 soal evaluasi.</li>
-              <li>Gunakan tombol <strong>Salin Ringkasan LKPD</strong> bila ingin menyimpan catatan ke dokumen pribadimu.</li>
+              <li>Gunakan tombol <strong>Salin Ringkasan</strong> bila ingin menyimpan catatan ke dokumen pribadimu.</li>
             </ol>
           </section>
         </div>
@@ -426,14 +429,14 @@
     }
   }
 
-  /* ---------- Placeholder Aman Sebelum 3C & 3D Ditambahkan ---------- */
+  /* ---------- Placeholder Aman Bila Modul Belum Dimuat ---------- */
   function renderModulePlaceholders() {
     const sim = document.getElementById("screen-simulasi");
     if (sim && !window.LabSimulation) {
       sim.innerHTML = `
         <div class="card placeholder-card">
-          <h2>Aktivitas Interaktif (Tahap 3C)</h2>
-          <p>Modul <code>./js/simulation.js</code> siap dihubungkan pada langkah <strong>Tahap 3C</strong>.</p>
+          <h2>Aktivitas Interaktif</h2>
+          <p>Pastikan berkas <code>./js/simulation.js</code> tersedia di folder proyek.</p>
         </div>
       `;
     }
@@ -441,8 +444,8 @@
     if (lkpd && !window.LabLkpd) {
       lkpd.innerHTML = `
         <div class="card placeholder-card">
-          <h2>LKPD &amp; Evaluasi (Tahap 3D)</h2>
-          <p>Modul <code>./js/lkpd-evaluasi.js</code> siap dihubungkan pada langkah <strong>Tahap 3D</strong>.</p>
+          <h2>LKPD &amp; Evaluasi</h2>
+          <p>Pastikan berkas <code>./js/lkpd-evaluasi.js</code> tersedia di folder proyek.</p>
         </div>
       `;
     }
@@ -554,6 +557,9 @@
     const stageBody = document.querySelector(".stage-body");
     if (stageBody) stageBody.scrollTop = 0;
 
+    if (stepId !== "simulasi" && window.LabSimulation && typeof window.LabSimulation.stop === "function") {
+      window.LabSimulation.stop();
+    }
     if (stepId === "simulasi" && window.LabSimulation && typeof window.LabSimulation.onEnter === "function") {
       window.LabSimulation.onEnter();
     }
