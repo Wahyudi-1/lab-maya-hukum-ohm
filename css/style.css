@@ -1794,3 +1794,58 @@ input[type="range"] {
     width: 100%;
   }
 }
+/* =========================================================
+   Tahap 3E — Polish Aksesibilitas, IFP >= 44px & Fallback
+   ========================================================= */
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.lab-stage {
+  width: min(100%, calc((100vh - 20px) * 16 / 9), 1440px);
+  width: min(100%, calc((100dvh - 20px) * 16 / 9), 1440px);
+}
+
+/* Standar Target Sentuh Minimal 44x44 px (IFP & Mobile) */
+.step-pill,
+.scenario-btn,
+.mini-pill,
+.btn-sm,
+.quiz-pill,
+.field-mini select,
+.field-mini input,
+.student-inline input {
+  min-height: var(--touch-min);
+}
+
+.btn-del-row {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+}
+
+/* Pastikan tidak ada teks panjang meluber di layar sempit */
+.card,
+.status-banner,
+.quiz-prompt,
+.quiz-feedback,
+.scenario-tip {
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 820px) {
+  .lab-stage {
+    min-height: calc(100vh - 20px);
+    min-height: calc(100dvh - 20px);
+  }
+}
+
+/* Kurangi animasi transisi bila pengguna mengaktifkan prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill,
+  .btn,
+  .step-pill {
+    transition: none;
+  }
+}
