@@ -1,6 +1,6 @@
 /* =========================================================
    Lab Maya Hukum Ohm — app.js (Tahap 3B)
-   Router SPA, state global, Cover, Panduan & Kreator
+   Router SPA, state global, Cover, Panduan & Kreator 
    ========================================================= */
 (() => {
   "use strict";
