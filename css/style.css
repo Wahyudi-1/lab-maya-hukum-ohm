@@ -1849,3 +1849,149 @@ body {
     transition: none;
   }
 }
+/* =========================================================
+   Zero-Scroll System & Paginasi Sub-Halaman (IFP / Desktop)
+   ========================================================= */
+
+/* Pastikan atribut hidden selalu menang atas display: flex/grid */
+[hidden] {
+  display: none !important;
+}
+
+/* Kunci tinggi panggung tepat 1 layar penuh pada desktop/IFP */
+@media (min-width: 821px) and (min-height: 580px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .lab-stage {
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stage-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  [data-screen] {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Rantai fleksibel Simulasi agar tidak pernah meluber di 1280x720 */
+  #screen-simulasi .circuit-card,
+  #screen-simulasi .sim-left-col,
+  #screen-simulasi .sim-right-col,
+  #screen-simulasi .graph-card {
+    min-height: 0;
+  }
+
+  #screen-simulasi .circuit-svg {
+    flex: 1;
+    min-height: 0;
+    max-height: 100%;
+    width: auto;
+    max-width: 100%;
+  }
+
+  #screen-simulasi .canvas-wrap {
+    flex: 1;
+    min-height: 110px;
+  }
+
+  /* Batasi ukuran gambar grafik soal 3 agar feedback selalu muat */
+  .quiz-question-card {
+    overflow: hidden;
+  }
+
+  .quiz-svg {
+    max-height: 122px;
+    width: auto;
+    margin: 0 auto;
+  }
+
+  /* Hilangkan scrollbar internal di tabel & refleksi (diganti paginasi) */
+  .table-scroll,
+  .reflection-list {
+    overflow: hidden;
+  }
+}
+
+/* Fallback aman khusus layar sangat pendek / ponsel portrait */
+@media (max-width: 820px), (max-height: 579px) {
+  html,
+  body {
+    overflow-y: auto;
+  }
+}
+
+/* Komponen Navigasi Sub-Halaman (Lanjutan / Sebelumnya) */
+.subpager {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.subpager-info {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #475569;
+  text-align: center;
+}
+
+.subpager .btn {
+  min-height: 44px;
+  min-width: 140px;
+}
+
+.subpager-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  flex-shrink: 0;
+}
+
+.subpager-compact .btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+}
+
+.subpage-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.subpage-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #cbd5e1;
+}
+
+.subpage-dot.is-active {
+  width: 24px;
+  border-radius: 999px;
+  background: #0c4a6e;
+}
